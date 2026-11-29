@@ -2,14 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
 
 /**
- * A stylised holographic bust, built from primitives (no photo, no model file).
+ * A holographic bust. The face is a 3D mesh (478 landmarks measured from a photo) wearing a duotone scan of that photo's skin texture;
+ * hair, blazer and shirt are stylised primitives.
  * Faceted low-poly surfaces with a hologram shader (rim light, scan lines, a sweeping band,
  * dithered dissolve at the base) plus wireframe edges. It blinks, breathes, looks at the pointer,
  * and spins when dragged. Skill tags orbit it. Three.js loads only when the panel nears the screen,
  * and the render loop stops while it is off screen. Reduced motion gets one still frame.
  */
-
-const TAGS = ["Python", "AWS", "WebRTC", "React", "NLP", "Kotlin", "Linux"];
 
 const VERT = /* glsl */ `
 uniform float uTime;
@@ -22,6 +21,49 @@ void main() {
   w.x += g * 0.14 * (fract(sin(row * 3.1) * 999.0) - 0.5) * 2.0;
   vW = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const VERT_UV = /* glsl */ `
+uniform float uTime;
+uniform float uGlitch;
+varying vec3 vW;
+varying vec2 vUv;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  float row = floor(w.y * 14.0);
+  float g = step(0.55, fract(sin(row * 12.9 + floor(uTime * 18.0)) * 4375.5)) * uGlitch;
+  w.x += g * 0.14 * (fract(sin(row * 3.1) * 999.0) - 0.5) * 2.0;
+  vW = w.xyz;
+  vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const FRAG_FACE = /* glsl */ `
+uniform sampler2D uMap;
+uniform float uTime;
+uniform float uPulse;
+varying vec3 vW;
+varying vec2 vUv;
+void main() {
+  vec3 n = normalize(cross(dFdx(vW), dFdy(vW)));
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = pow(1.0 - abs(dot(n, V)), 2.0);
+  vec3 tx = texture2D(uMap, vUv).rgb;
+  float L = pow(dot(tx, vec3(0.299, 0.587, 0.114)), 0.8) * 0.92 + 0.06;
+  vec3 deep = vec3(0.03, 0.13, 0.22);
+  vec3 mid = vec3(0.10, 0.52, 0.70);
+  vec3 hi = vec3(0.80, 0.99, 1.0);
+  vec3 c = L < 0.5 ? mix(deep, mid, L * 2.0) : mix(mid, hi, (L - 0.5) * 2.0);
+  c = mix(c, tx * vec3(0.6, 1.0, 1.15), 0.2);
+  float lam = 0.78 + 0.22 * max(dot(n, normalize(vec3(-0.5, 0.8, 0.7))), 0.0);
+  float scanl = 0.94 + 0.06 * sin(vW.y * 95.0 - uTime * 2.0);
+  float y0 = mix(1.2, -0.3, fract(uTime * 0.12));
+  float band = smoothstep(0.08, 0.0, abs(vW.y - y0));
+  c = c * lam * scanl + vec3(0.1, 0.55, 0.75) * fres * 0.7 + vec3(0.5, 0.95, 1.0) * band * 0.35 + vec3(0.2, 0.7, 0.9) * uPulse * 0.25;
+  c *= 0.97 + 0.03 * sin(uTime * 40.0);
+  gl_FragColor = vec4(c, 0.97);
 }
 `;
 
@@ -75,8 +117,18 @@ void main() {
 }
 `;
 
+const CHIPS = [
+  { k: "Studying", v: "B.Tech CE · Year 4", d: "K.J. Somaiya", look: -1, pos: "md:left-4 md:top-[16%]" },
+  { k: "Internships", v: "3 so far", d: "SBI ×2 · Mazagon Dock", look: 1, pos: "md:right-4 md:top-[30%]" },
+  { k: "Learning", v: "Cloud · NLP · 3D", d: "3D for an anime project", look: -1, pos: "md:left-4 md:top-[52%]" },
+  { k: "Status", v: "Open to internships", d: "Email is quickest", look: 1, pos: "md:right-4 md:top-[66%]" },
+];
+
 export default function Hologram({ reduced = false }: { reduced?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
+  const word = useRef<HTMLParagraphElement>(null);
+  const look = useRef<{ x: number; y: number } | null>(null);
+  const [active, setActive] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -93,7 +145,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
       if (started) return;
       started = true;
       try {
-        const T = await import("three");
+        const [T, { FACE_P, FACE_T, FACE_UV, UV_AFF }] = await Promise.all([import("three"), import("./face-data")]);
         if (dead) return;
         const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
         renderer.setClearColor(0x000000, 0);
@@ -102,8 +154,8 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
 
         const scene = new T.Scene();
         const camera = new T.PerspectiveCamera(28, 1, 0.1, 50);
-        camera.position.set(0, -0.15, 5.7);
-        camera.lookAt(0, -0.8, 0);
+        camera.position.set(0, -0.05, 6.4);
+        camera.lookAt(0, -0.6, 0);
 
         const shared = { uTime: { value: 0 }, uGlitch: { value: 0 } };
         const body = (color: number, glow = 0, opacity = 1) =>
@@ -125,12 +177,9 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           uniforms: { ...shared, uColor: { value: new T.Color(0x7fe6ff) }, uOpacity: { value: 1 } },
         });
         const mSkin = body(0x3fb6d4);
-        const mHair = body(0x2b57b8);
-        const mJacket = body(0x1d6aa8);
-        const mShirt = body(0x6fd0e6);
-        const mLapel = body(0x2a86c4);
-        const mFeature = body(0xbff6ff, 0.9);
-        const mEye = body(0xe8fdff, 1.6);
+        const mJacket = body(0x103a6c);
+        const mShirt = body(0xcdf1fa);
+        const mLapel = body(0x14437a);
 
         const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, edges = true, thr = 18) => {
           const mesh = new T.Mesh(geo, mat);
@@ -146,7 +195,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
 
         // torso and shoulders
         const torsoGeo = new T.SphereGeometry(1, 22, 14);
-        torsoGeo.scale(1.12, 0.66, 0.52);
+        torsoGeo.scale(1.18, 0.66, 0.5);
         const torso = add(figure, torsoGeo, mJacket, true, 22);
         torso.position.set(0, -1.38, 0);
         // shirt V and lapels
@@ -172,7 +221,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         lapel(1);
         lapel(-1);
         // neck
-        const neck = add(figure, new T.CylinderGeometry(0.16, 0.2, 0.42, 10, 1), mSkin, true, 25);
+        const neck = add(figure, new T.CylinderGeometry(0.19, 0.25, 0.46, 10, 1), mSkin, true, 25);
         neck.position.set(0, -0.78, 0);
 
         // head pivots at the neck so it can look around
@@ -180,62 +229,137 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         headPivot.position.set(0, -0.62, 0);
         figure.add(headPivot);
         const H = new T.Group();
-        H.position.set(0, 0.62, 0);
+        H.position.set(0, 0.6, 0);
+        H.scale.setScalar(1.08);
         headPivot.add(H);
 
-        const headGeo = new T.IcosahedronGeometry(0.5, 2);
-        const pos = headGeo.attributes.position as THREE.BufferAttribute;
-        for (let i = 0; i < pos.count; i++) {
-          let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-          x *= 0.82;
-          z *= 0.9;
-          y *= 1.12;
-          if (y < 0) {
-            const t = Math.min(1, -y / 0.56);
-            const k = 1 - 0.3 * t * t;
-            x *= k;
-            z *= 1 - 0.12 * t;
+        // the face: landmark numbers measured from a photo, drawn as a faceted mesh with a wire overlay
+        const base = Float32Array.from(FACE_P);
+        const live = Float32Array.from(FACE_P);
+        const posAttr = new T.BufferAttribute(live, 3);
+        const faceGeo = new T.BufferGeometry();
+        faceGeo.setAttribute("position", posAttr);
+        faceGeo.setIndex(FACE_T);
+        faceGeo.computeBoundingSphere();
+        faceGeo.setAttribute("uv", new T.BufferAttribute(Float32Array.from(FACE_UV), 2));
+        const faceTex = new T.TextureLoader().load(`${import.meta.env.BASE_URL}face-tex.webp`, () => {
+          if (!raf) render(last);
+        });
+        const mFace = new T.ShaderMaterial({
+          vertexShader: VERT_UV,
+          fragmentShader: FRAG_FACE,
+          side: T.DoubleSide,
+          uniforms: { ...shared, uMap: { value: faceTex }, uPulse: { value: 0 } },
+        });
+        const faceMesh = new T.Mesh(faceGeo, mFace);
+        faceMesh.frustumCulled = false;
+        H.add(faceMesh);
+        const seen = new Set<number>();
+        const edge: number[] = [];
+        for (let k = 0; k < FACE_T.length; k += 3) {
+          for (let c = 0; c < 3; c++) {
+            const e0 = FACE_T[k + c], e1 = FACE_T[k + ((c + 1) % 3)];
+            const key = e0 < e1 ? e0 * 1000 + e1 : e1 * 1000 + e0;
+            if (!seen.has(key)) {
+              seen.add(key);
+              edge.push(e0, e1);
+            }
           }
-          pos.setXYZ(i, x, y, z);
         }
-        headGeo.computeVertexNormals();
-        add(H, headGeo, mSkin, true, 14);
+        const edgeGeo = new T.BufferGeometry();
+        edgeGeo.setAttribute("position", posAttr);
+        edgeGeo.setIndex(edge);
+        const faceLine = new T.ShaderMaterial({
+          vertexShader: VERT,
+          fragmentShader: FRAG_LINE,
+          transparent: true,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+          uniforms: { ...shared, uColor: { value: new T.Color(0x7fe6ff) }, uOpacity: { value: 0.22 } },
+        });
+        const faceLines = new T.LineSegments(edgeGeo, faceLine);
+        faceLines.frustumCulled = false;
+        H.add(faceLines);
 
-        // hair: back cap and a swept quiff
-        const capGeo = new T.SphereGeometry(0.545, 18, 12, 0, Math.PI * 2, 0, 1.28);
-        capGeo.scale(0.86, 1.1, 0.94);
-        const cap = add(H, capGeo, mHair, true, 20);
-        cap.position.set(0, 0.04, -0.03);
-        cap.rotation.x = -0.22;
-        const quiffGeo = new T.IcosahedronGeometry(0.27, 1);
-        quiffGeo.scale(1.45, 0.62, 1.25);
-        const quiff = add(H, quiffGeo, mHair, true, 25);
-        quiff.position.set(0.03, 0.56, 0.2);
-        quiff.rotation.set(-0.5, 0, -0.08);
-        const sideGeo = new T.BoxGeometry(0.06, 0.17, 0.26);
-        for (const s of [-1, 1]) {
-          const side = add(H, sideGeo, mHair, true, 25);
-          side.position.set(s * 0.385, 0.27, -0.04);
+        // eyelid and mouth-corner vertices that blink and smile
+        const LID: [number, number][] = [[161, 163], [160, 144], [159, 145], [158, 153], [157, 154], [173, 155], [388, 390], [387, 373], [386, 374], [385, 380], [384, 381], [398, 382]];
+        const smileVerts: { i: number; w: number; s: number }[] = [];
+        for (const [c, s] of [[61, -1], [291, 1]]) {
+          for (let i = 0; i < 468; i++) {
+            const d = Math.hypot(base[i * 3] - base[c * 3], base[i * 3 + 1] - base[c * 3 + 1], base[i * 3 + 2] - base[c * 3 + 2]);
+            if (d < 0.14) smileVerts.push({ i, w: (1 - d / 0.14) ** 2, s });
+          }
         }
+        const updateFace = (bk: number, sk: number) => {
+          live.set(base);
+          if (bk > 0) {
+            for (const [u, l] of LID) for (let k = 0; k < 3; k++) live[u * 3 + k] = base[u * 3 + k] + (base[l * 3 + k] - base[u * 3 + k]) * bk;
+          }
+          if (sk > 0) {
+            for (const v of smileVerts) {
+              live[v.i * 3] += v.s * 0.022 * v.w * sk;
+              live[v.i * 3 + 1] += 0.04 * v.w * sk;
+            }
+          }
+          posAttr.needsUpdate = true;
+        };
 
-        // face
-        const eyes: THREE.Mesh[] = [];
-        for (const s of [-1, 1]) {
-          const eye = add(H, new T.SphereGeometry(0.05, 10, 8), mEye, false);
-          eye.position.set(s * 0.17, 0.06, 0.425);
-          eyes.push(eye);
-          const brow = add(H, new T.BoxGeometry(0.14, 0.024, 0.03), mFeature, false);
-          brow.position.set(s * 0.17, 0.155, 0.43);
-          brow.rotation.z = -s * 0.12;
-          const ear = add(H, new T.IcosahedronGeometry(0.075, 0), mSkin, true, 20);
-          ear.position.set(s * 0.405, 0.0, -0.02);
-          ear.scale.set(0.5, 1.1, 0.8);
+        // back of the head, ears and hair (stylised, sized to the face)
+        const shellGeo = new T.SphereGeometry(1, 30, 22);
+        const sp = shellGeo.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < sp.count; i++) {
+          let x = sp.getX(i) * 0.43, y = sp.getY(i) * 0.58 + 0.04, z = sp.getZ(i) * 0.54;
+          if (y < 0) {
+            const t = Math.min(1, -y / 0.5);
+            x *= 1 - 0.42 * t * t;
+            z *= 1 - 0.1 * t;
+          }
+          sp.setXYZ(i, x, y, Math.min(z, 0.03));
         }
-        const nose = add(H, new T.ConeGeometry(0.05, 0.17, 4), mSkin, true, 20);
-        nose.position.set(0, -0.04, 0.455);
-        nose.rotation.x = -0.25;
-        const mouth = add(H, new T.BoxGeometry(0.15, 0.02, 0.03), mFeature, false);
-        mouth.position.set(0, -0.23, 0.41);
+        shellGeo.computeVertexNormals();
+        add(H, shellGeo, mSkin, true, 30);
+        for (const s of [-1, 1]) {
+          const ear = add(H, new T.IcosahedronGeometry(0.08, 0), mSkin, true, 20);
+          ear.position.set(s * 0.44, 0.0, -0.04);
+          ear.scale.set(0.45, 1.15, 0.8);
+        }
+        // hair: a scalp shell with a swept-up front. The photo is projected onto it, so the quiff and parting read as his.
+        const hairGeo = new T.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, 1.5);
+        hairGeo.scale(0.44, 0.52, 0.56);
+        hairGeo.translate(0, 0.2, -0.1);
+        const hp = hairGeo.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < hp.count; i++) {
+          let x = hp.getX(i), y = hp.getY(i);
+          const z = hp.getZ(i);
+          x *= 1 + 0.9 * Math.max(0, y - 0.4);
+          const lift = Math.exp(-(((x - 0.02) / 0.3) ** 2 + ((z - 0.12) / 0.3) ** 2)) * 0.2 * Math.max(0, (y - 0.45) / 0.3);
+          y += lift;
+          hp.setXYZ(i, x, y, z);
+        }
+        const huv = new Float32Array(hp.count * 2);
+        for (let i = 0; i < hp.count; i++) {
+          const x = hp.getX(i), y = hp.getY(i);
+          huv[i * 2] = UV_AFF[0] * x + UV_AFF[1] * y + UV_AFF[2];
+          huv[i * 2 + 1] = UV_AFF[3] * x + UV_AFF[4] * y + UV_AFF[5];
+        }
+        hairGeo.setAttribute("uv", new T.BufferAttribute(huv, 2));
+        const hidx = hairGeo.index!;
+        const keep: number[] = [];
+        for (let k = 0; k < hidx.count; k += 3) {
+          let cy = 0, cz = 0;
+          for (let c = 0; c < 3; c++) {
+            cy += hp.getY(hidx.getX(k + c)) / 3;
+            cz += hp.getZ(hidx.getX(k + c)) / 3;
+          }
+          if (cz > 0.1 && cy < 0.56) continue;
+          keep.push(hidx.getX(k), hidx.getX(k + 1), hidx.getX(k + 2));
+        }
+        hairGeo.setIndex(keep);
+        const hairMesh = new T.Mesh(hairGeo, mFace);
+        hairMesh.frustumCulled = false;
+        H.add(hairMesh);
+        const hairLines = new T.LineSegments(new T.EdgesGeometry(hairGeo, 14), faceLine);
+        H.add(hairLines);
 
         // projector base, rings, beam
         const baseMat = new T.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false });
@@ -263,41 +387,13 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         beam.position.y = 0.0;
         root.add(beam);
 
-        // orbiting skill tags
-        const tagGroup = new T.Group();
-        root.add(tagGroup);
-        const tags = TAGS.map((label, i) => {
-          const c = document.createElement("canvas");
-          c.width = 256;
-          c.height = 72;
-          const x = c.getContext("2d")!;
-          x.fillStyle = "rgba(10,25,32,0.72)";
-          x.strokeStyle = "rgba(127,214,230,0.85)";
-          x.lineWidth = 3;
-          x.beginPath();
-          x.roundRect(4, 4, 248, 64, 32);
-          x.fill();
-          x.stroke();
-          x.fillStyle = "#bff6ff";
-          x.font = "600 30px 'IBM Plex Mono', ui-monospace, monospace";
-          x.textAlign = "center";
-          x.textBaseline = "middle";
-          x.fillText(label, 128, 37);
-          const tex = new T.CanvasTexture(c);
-          tex.colorSpace = T.SRGBColorSpace;
-          const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-          spr.scale.set(0.66, 0.186, 1);
-          tagGroup.add(spr);
-          return { spr, a0: (i / TAGS.length) * Math.PI * 2, y: -1.55 + ((i * 0.61) % 1.0) * 1.25, r: 1.2 + (i % 2) * 0.18 };
-        });
-
         const resize = () => {
           const r = el.getBoundingClientRect();
           const w = Math.max(1, r.width), h = Math.max(1, r.height);
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
           renderer.setSize(w, h, false);
           camera.aspect = w / h;
-          camera.fov = w / h < 1 ? 37 : 30;
+          camera.fov = w / h < 0.8 ? 40 : w / h < 1.1 ? 34 : 30;
           camera.updateProjectionMatrix();
         };
         resize();
@@ -307,22 +403,24 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         });
         ro.observe(el);
 
-        // interaction
+        // interaction: the head follows the pointer anywhere on the page; drag spins; a click glitches and smiles
         let nx = 0, ny = 0, hx = 0, hy = 0, yaw = 0, dragYaw = 0, vel = 0;
-        let drag = false, lastX = 0, hover = false, pulse = 0, glitch = 0, nextGlitch = 3;
-        let blink = 0, nextBlink = 2;
-        const onMove = (e: PointerEvent) => {
+        let drag = false, lastX = 0, hover = false, lastMove = 0, pulse = 0, glitch = 0, nextGlitch = 3;
+        let blink = 0, nextBlink = 2, smileT = 0, lastBk = -1, lastSk = -1;
+        const onWinMove = (e: PointerEvent) => {
+          if (!visible || drag || e.pointerType === "touch") return;
           const r = el.getBoundingClientRect();
-          if (drag) {
-            const d = (e.clientX - lastX) * 0.012;
-            dragYaw += d;
-            vel = d;
-            lastX = e.clientX;
-          } else if (e.pointerType !== "touch") {
-            hover = true;
-            nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-            ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
-          }
+          nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (window.innerWidth * 0.5)));
+          ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.3)) / (window.innerHeight * 0.5)));
+          hover = true;
+          lastMove = performance.now();
+        };
+        const onMove = (e: PointerEvent) => {
+          if (!drag) return;
+          const d = (e.clientX - lastX) * 0.012;
+          dragYaw += d;
+          vel = d;
+          lastX = e.clientX;
         };
         const onDown = (e: PointerEvent) => {
           drag = true;
@@ -330,18 +428,15 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           el.setPointerCapture(e.pointerId);
           pulse = 1;
           glitch = 1;
+          smileT = 1.6;
+          blink = 0.16;
         };
         const onUp = () => (drag = false);
-        const onLeave = () => {
-          hover = false;
-          nx = 0;
-          ny = 0;
-        };
+        window.addEventListener("pointermove", onWinMove, { passive: true });
         el.addEventListener("pointermove", onMove);
         el.addEventListener("pointerdown", onDown);
         el.addEventListener("pointerup", onUp);
         el.addEventListener("pointercancel", onUp);
-        el.addEventListener("pointerleave", onLeave);
 
         let last = performance.now();
         let time = 0;
@@ -351,7 +446,12 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           last = now;
           if (!reduced) {
             time += dt;
-            if (!hover && !drag) {
+            if (hover && performance.now() - lastMove > 4000) hover = false;
+            const lk = look.current;
+            if (lk) {
+              nx = lk.x;
+              ny = lk.y;
+            } else if (!hover && !drag) {
               nx = Math.sin(time * 0.5) * 0.55;
               ny = Math.sin(time * 0.33) * 0.2;
             }
@@ -370,33 +470,37 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
               nextGlitch = time + 5 + Math.random() * 5;
             }
             if (time > nextBlink) {
-              blink = 0.14;
+              blink = 0.16;
               nextBlink = time + 2.2 + Math.random() * 3;
             }
             blink = Math.max(0, blink - dt);
+            smileT = Math.max(0, smileT - dt);
           }
           const t = reduced ? 1.2 : time;
           shared.uTime.value = t;
           shared.uGlitch.value = glitch;
-          yaw = hx * 0.5 + dragYaw;
+          const rc = el.getBoundingClientRect();
+          const scroll = Math.max(-0.6, Math.min(0.6, 0.5 - (rc.top + rc.height / 2) / window.innerHeight));
+          yaw = hx * 0.3 + dragYaw + (reduced ? 0 : scroll * 0.55);
+          if (word.current) word.current.style.transform = `translate3d(${(-hx * 22).toFixed(1)}px, ${(-hy * 10 + scroll * 40).toFixed(1)}px, 0)`;
+          mFace.uniforms.uPulse.value = pulse;
           figure.rotation.y = yaw;
-          headPivot.rotation.y = hx * 0.45;
-          headPivot.rotation.x = hy * 0.22;
+          headPivot.rotation.y = hx * 0.5;
+          headPivot.rotation.x = hy * 0.25;
           figure.position.y = Math.sin(t * 1.3) * 0.012;
           figure.scale.setScalar(1 + Math.sin(t * 1.3) * 0.004);
-          const eyeY = blink > 0 ? 0.08 : 1;
-          eyes.forEach((e) => e.scale.set(1, eyeY, 1));
+          const bk = blink > 0 ? 1 - Math.abs(blink - 0.08) / 0.08 : 0;
+          const sk = Math.min(1, smileT);
+          if (bk !== lastBk || sk !== lastSk) {
+            updateFace(bk, sk);
+            lastBk = bk;
+            lastSk = sk;
+          }
           rings.forEach((r, i) => {
             r.rotation.z = t * (0.18 + i * 0.07) * (i % 2 ? -1 : 1);
             const s = 1 + pulse * (0.35 + i * 0.12);
             r.scale.set(s, s, 1);
             (r.material as THREE.MeshBasicMaterial).opacity = (0.55 - i * 0.14) * (0.8 + 0.2 * Math.sin(t * 2 + i)) + pulse * 0.4;
-          });
-          tags.forEach((g, i) => {
-            const a = g.a0 + t * (0.28 + (i % 3) * 0.05);
-            g.spr.position.set(Math.cos(a) * g.r, g.y + Math.sin(t * 0.8 + i) * 0.06, Math.sin(a) * g.r);
-            const front = (Math.sin(a) + 1) / 2;
-            g.spr.material.opacity = 0.35 + front * 0.65;
           });
           renderer.render(scene, camera);
           if (visible && !document.hidden && !reduced) raf = requestAnimationFrame(render);
@@ -421,7 +525,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           el.removeEventListener("pointerdown", onDown);
           el.removeEventListener("pointerup", onUp);
           el.removeEventListener("pointercancel", onUp);
-          el.removeEventListener("pointerleave", onLeave);
+          window.removeEventListener("pointermove", onWinMove);
           scene.traverse((o) => {
             const m = o as THREE.Mesh;
             m.geometry?.dispose?.();
@@ -454,21 +558,71 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
     };
   }, [reduced]);
 
+  const touch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+  const aim = (i: number | null) => {
+    setActive(i);
+    look.current = i === null ? null : { x: CHIPS[i].look * 0.95, y: 0.1 };
+  };
+
   return (
     <figure
-      role="img"
-      aria-label="Interactive holographic bust. Move the pointer to make it look around, drag to spin it, tap to glitch it."
+      role="group"
+      aria-label="Interactive holographic portrait. Move the pointer to make it look around, drag to spin it, tap to glitch it."
       className="m-0"
     >
-      <div ref={box} className="holo relative h-[22rem] w-full select-none sm:h-[28rem] md:h-[32rem]">
-        {failed && <p className="absolute inset-0 grid place-items-center font-mono text-xs uppercase tracking-[0.16em] text-paper-dim">3D unavailable</p>}
-        <span className="pointer-events-none absolute left-0 top-0 font-mono text-[0.65rem] uppercase tracking-[0.16em] text-signal">
+      <div className="stage relative overflow-hidden rounded-3xl border hairline bg-ink-2/50">
+        {/* backdrop: giant outlined name and a perspective floor grid */}
+        <p
+          ref={word}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-[8%] select-none text-center font-display text-[clamp(5rem,19vw,10rem)] font-bold leading-none tracking-[-0.06em] text-transparent will-change-transform [-webkit-text-stroke:1px_rgba(127,214,230,0.22)]"
+        >
+          PIYUSH
+        </p>
+        <div className="stage-floor pointer-events-none absolute inset-x-0 bottom-0 h-[38%]" aria-hidden="true" />
+
+        <div ref={box} className="holo relative h-[24rem] w-full select-none sm:h-[30rem] md:h-[38rem]">
+          {failed && <p className="absolute inset-0 grid place-items-center font-mono text-xs uppercase tracking-[0.16em] text-paper-dim">3D unavailable</p>}
+        </div>
+
+        {/* corner brackets and status */}
+        {["left-3 top-3 border-l border-t", "right-3 top-3 border-r border-t", "left-3 bottom-3 border-b border-l", "right-3 bottom-3 border-b border-r"].map((c) => (
+          <span key={c} aria-hidden="true" className={`pointer-events-none absolute h-4 w-4 border-signal/60 ${c}`} />
+        ))}
+        <span className="pointer-events-none absolute left-7 top-4 font-mono text-[0.62rem] uppercase tracking-[0.16em] text-signal">
           <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-signal align-middle motion-safe:animate-pulse" />
           {ready || failed ? "Live hologram" : "Booting"}
         </span>
+        <span className="pointer-events-none absolute bottom-4 right-7 hidden font-mono text-[0.62rem] uppercase tracking-[0.16em] text-paper-dim sm:block" aria-hidden="true">
+          ID · Piyush Chaudhary
+        </span>
+
+        {/* callout chips: around the head on desktop, a row under it on phones. Hover or focus makes the head look at one. */}
+        <ul className="relative z-10 flex flex-wrap gap-2 p-4 pt-1 md:pointer-events-none md:absolute md:inset-0 md:block md:p-0">
+          {CHIPS.map((c, i) => (
+            <li key={c.k} className={`md:absolute md:pointer-events-auto ${c.pos}`}>
+              <button
+                type="button"
+                onMouseEnter={() => aim(i)}
+                onMouseLeave={() => aim(null)}
+                onFocus={() => aim(i)}
+                onBlur={() => aim(null)}
+                aria-pressed={active === i}
+                className={`group flex min-h-[44px] flex-col items-start rounded-xl border px-3 py-1.5 text-left backdrop-blur-md transition-colors motion-safe:md:animate-[chipfloat_6s_ease-in-out_infinite] ${
+                  active === i ? "border-signal bg-ink/80" : "hairline bg-ink/55"
+                }`}
+                style={{ animationDelay: `${i * -1.4}s` }}
+              >
+                <span className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-signal">{c.k}</span>
+                <span className="text-sm text-paper">{c.v}</span>
+                <span className={`font-mono text-[0.62rem] text-paper-dim transition-all duration-300 ${active === i ? "max-h-6 opacity-100" : "max-h-0 overflow-hidden opacity-0 md:max-h-0"}`}>{c.d}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
       <figcaption className="mt-2 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-paper-dim">
-        {typeof window !== "undefined" && window.matchMedia("(hover: none)").matches ? "Drag to spin · tap to glitch" : "Move to look · drag to spin · tap to glitch"}
+        {touch ? "Drag to spin · tap to glitch" : "Move to look · drag to spin · tap to glitch · hover a chip"}
       </figcaption>
     </figure>
   );

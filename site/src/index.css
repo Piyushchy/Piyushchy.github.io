@@ -664,3 +664,19 @@ body.paused *::after {
   background: radial-gradient(50% 55% at 50% 45%, rgba(127, 214, 230, 0.12), transparent 70%);
   pointer-events: none;
 }
+
+/* about stage: perspective floor + chip float */
+.stage-floor {
+  background-image:
+    linear-gradient(rgba(127, 214, 230, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(127, 214, 230, 0.16) 1px, transparent 1px);
+  background-size: 44px 44px;
+  transform: perspective(260px) rotateX(58deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 92%);
+  mask-image: linear-gradient(to top, #000 10%, transparent 92%);
+}
+@keyframes chipfloat {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
