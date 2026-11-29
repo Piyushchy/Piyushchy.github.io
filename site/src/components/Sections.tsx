@@ -15,7 +15,7 @@ export function About() {
   const reduced = useReducedMotion();
   return (
     <section id="about" className="py-16 md:py-24" aria-labelledby="about-title">
-      <div className="wrap grid items-start gap-x-8 gap-y-8 md:min-h-[210vh] md:grid-cols-12">
+      <div className="wrap grid items-start gap-x-8 gap-y-8 md:grid-cols-12">
         <div className="md:col-span-5 md:row-start-1">
           <m.p className="marker" {...reveal(0)}>
             01 / About
