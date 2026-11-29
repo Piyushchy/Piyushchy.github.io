@@ -506,8 +506,8 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           yaw = hx * 0.3 + dragYaw + (reduced ? 0 : scroll * 0.55);
           if (word.current) word.current.style.transform = `translate3d(${(-hx * 22).toFixed(1)}px, ${(-hy * 10 + scroll * 40).toFixed(1)}px, 0)`;
           mFace.uniforms.uPulse.value = pulse;
-          figure.rotation.y = yaw;
-          headPivot.rotation.y = hx * 0.5;
+          figure.rotation.y = Math.max(-0.3, Math.min(0.3, yaw));
+          headPivot.rotation.y = Math.max(-0.2, Math.min(0.2, hx * 0.3));
           headPivot.rotation.x = hy * 0.25;
           figure.position.y = Math.sin(t * 1.3) * 0.012;
           figure.scale.setScalar(1 + Math.sin(t * 1.3) * 0.004);
@@ -583,13 +583,13 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
   const touch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
   const aim = (i: number | null) => {
     setActive(i);
-    look.current = i === null ? null : { x: CHIPS[i].look * 0.95, y: 0.1 };
+    look.current = i === null ? null : { x: CHIPS[i].look * 0.7, y: 0.1 };
   };
 
   return (
     <figure
       role="group"
-      aria-label="Interactive holographic portrait. Move the pointer to make it look around, drag to spin it, tap to glitch it."
+      aria-label="Interactive holographic portrait. Move the pointer to make it look around, drag to tilt it, tap to glitch it."
       className="m-0"
     >
       <div className="stage relative overflow-hidden rounded-3xl border hairline bg-ink-2/50">
@@ -644,7 +644,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         </ul>
       </div>
       <figcaption className="mt-2 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-paper-dim">
-        {touch ? "Drag to spin · tap to glitch" : "Move to look · drag to spin · tap to glitch · hover a chip"}
+        {touch ? "Drag to tilt · tap to glitch" : "Move to look · drag to tilt · tap to glitch · hover a chip"}
       </figcaption>
     </figure>
   );
