@@ -668,7 +668,3 @@ body.paused *::after {
   -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 92%);
   mask-image: linear-gradient(to top, #000 10%, transparent 92%);
 }
-@keyframes chipfloat {
-  0%, 100% { translate: 0 0; }
-  50% { translate: 0 -6px; }
-}

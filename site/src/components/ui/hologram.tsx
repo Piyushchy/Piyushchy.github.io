@@ -4,8 +4,7 @@ import bustUrl from "../../assets/bust.glb?url";
 
 /**
  * A holographic bust. The model is a real 3D head and shoulders (generated from Piyush's photo, decimated to ~120k triangles and split into
- * hair, head, shirt and two jacket halves so the head can turn on its own at the neck). Floating chips around it carry short facts; pointing
- * at one makes the head look that way. Its photo texture is re-coloured with a cyan duotone,
+ * hair, head, shirt and two jacket halves so the head can turn on its own at the neck).  Its photo texture is re-coloured with a cyan duotone,
  * scan lines, a rim light, a sweeping band and a dithered dissolve at the base. Three.js and the model load only when the panel
  * nears the screen, and the render loop stops while it is off screen. Reduced motion gets one still frame.
  */
@@ -87,15 +86,6 @@ void main() {
 }
 `;
 
-const CHIPS = [
-  { k: "Education", v: "B.Tech Computer Engineering", d: "K.J. Somaiya · final year", side: -1, pos: "md:left-3 md:top-[8%]" },
-  { k: "Experience", v: "3 internships", d: "SBI ×2 · Mazagon Dock", side: -1, pos: "md:left-3 md:top-[36%]" },
-  { k: "Latest work", v: "Scanned-PDF table extractor", d: "SBI Analytics · Python, OpenCV, VLMs", side: -1, pos: "md:left-3 md:top-[64%]" },
-  { k: "Building", v: "MouseShare · namestorage", d: "Python, Kotlin, WebRTC", side: 1, pos: "md:right-3 md:top-[18%]" },
-  { k: "Hackathon", v: "1st runner-up", d: "The Tangled Path, an anti-drug game", side: 1, pos: "md:right-3 md:top-[46%]" },
-  { k: "Stack", v: "Python · Java · Kotlin", d: "React, OpenCV, WebRTC, AWS", side: 1, pos: "md:right-3 md:top-[74%]" },
-] as const;
-
 /** The parts of the model file. */
 const PARTS = ["hair", "head", "shirt", "jacketL", "jacketR"];
 /** Brightens parts whose photo texture is nearly black, so their shape still reads. */
@@ -110,7 +100,6 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const word = useRef<HTMLParagraphElement>(null);
   const look = useRef<{ x: number; y: number } | null>(null);
-  const [active, setActive] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
 
@@ -387,10 +376,6 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
   }, [reduced]);
 
   const touch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
-  const aim = (i: number | null) => {
-    setActive(i);
-    look.current = i === null ? null : { x: CHIPS[i].side * 0.6, y: 0.1 };
-  };
 
   return (
     <figure
@@ -425,35 +410,9 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           ID · Piyush Chaudhary
         </span>
 
-        {/* callout chips: around the head on desktop, a row under it on phones. Hover or focus makes the head look at one. */}
-        <ul className="relative z-10 grid grid-cols-1 gap-2 p-4 pt-1 min-[420px]:grid-cols-2 md:pointer-events-none md:absolute md:inset-0 md:block md:p-0">
-          {CHIPS.map((c, i) => (
-            <li key={c.k} className={`md:absolute md:pointer-events-auto ${c.pos}`}>
-              <button
-                type="button"
-                onMouseEnter={() => aim(i)}
-                onMouseLeave={() => aim(null)}
-                onFocus={() => aim(i)}
-                onBlur={() => aim(null)}
-                onClick={() => {
-                  if (touch) aim(active === i ? null : i);
-                }}
-                aria-pressed={active === i}
-                className={`group flex min-h-[44px] w-full flex-col items-start rounded-xl border px-3 py-2 text-left backdrop-blur-md transition-colors md:w-auto md:max-w-[11.5rem] motion-safe:md:animate-[chipfloat_6s_ease-in-out_infinite] ${
-                  active === i ? "border-signal bg-ink/85" : "hairline bg-ink/60"
-                }`}
-                style={{ animationDelay: `${i * -1.1}s` }}
-              >
-                <span className="font-mono text-[0.58rem] uppercase tracking-[0.16em] text-signal">{c.k}</span>
-                <span className="mt-0.5 text-[0.82rem] leading-snug text-paper">{c.v}</span>
-                <span className="mt-1 font-mono text-[0.6rem] leading-snug text-paper-dim">{c.d}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
       </div>
       <figcaption className="mt-2 font-mono text-[0.62rem] uppercase tracking-[0.14em] text-paper-dim">
-        {touch ? "Drag to spin · tap to glitch" : "Move to look · drag to spin · tap to glitch · hover a chip"}
+        {touch ? "Drag to spin · tap to glitch" : "Move to look · drag to spin · tap to glitch"}
       </figcaption>
     </figure>
   );
