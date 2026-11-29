@@ -61,7 +61,7 @@ void main() {
   float scanl = 0.94 + 0.06 * sin(vW.y * 95.0 - uTime * 2.0);
   float y0 = mix(1.2, -0.3, fract(uTime * 0.12));
   float band = smoothstep(0.08, 0.0, abs(vW.y - y0));
-  c = c * lam * scanl + vec3(0.1, 0.55, 0.75) * fres * 0.7 + vec3(0.5, 0.95, 1.0) * band * 0.35 + vec3(0.2, 0.7, 0.9) * uPulse * 0.25;
+  c = c * lam * scanl + vec3(0.1, 0.55, 0.75) * fres * 0.3 + vec3(0.5, 0.95, 1.0) * band * 0.35 + vec3(0.2, 0.7, 0.9) * uPulse * 0.25;
   c *= 0.97 + 0.03 * sin(uTime * 40.0);
   gl_FragColor = vec4(c, 0.97);
 }
@@ -145,7 +145,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
       if (started) return;
       started = true;
       try {
-        const [T, { FACE_P, FACE_T, FACE_UV, UV_AFF }] = await Promise.all([import("three"), import("./face-data")]);
+        const [T, { FACE_P, FACE_T, FACE_UV, UV_AFF, HAIR_PROFILE, FACE_TEX }] = await Promise.all([import("three"), import("./face-data")]);
         if (dead) return;
         const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "low-power" });
         renderer.setClearColor(0x000000, 0);
@@ -178,7 +178,8 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         });
         const mSkin = body(0x3fb6d4);
         const mJacket = body(0x103a6c);
-        const mShirt = body(0xcdf1fa);
+        const mShirt = body(0x1d5a8a);
+        const mTie = body(0x0a2548);
         const mLapel = body(0x14437a);
 
         const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, edges = true, thr = 18) => {
@@ -207,6 +208,18 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         const shirt = add(figure, new T.ShapeGeometry(shirtShape), mShirt, false);
         shirt.position.set(0, -0.78, 0.37);
         shirt.rotation.x = -0.28;
+        const tieShape = new T.Shape();
+        tieShape.moveTo(-0.045, 0.02);
+        tieShape.lineTo(0.045, 0.02);
+        tieShape.lineTo(0.06, -0.06);
+        tieShape.lineTo(0.085, -0.5);
+        tieShape.lineTo(0, -0.6);
+        tieShape.lineTo(-0.085, -0.5);
+        tieShape.lineTo(-0.06, -0.06);
+        tieShape.closePath();
+        const tie = add(figure, new T.ShapeGeometry(tieShape), mTie, true, 5);
+        tie.position.set(0, -0.8, 0.385);
+        tie.rotation.x = -0.28;
         const lapel = (s: number) => {
           const sh = new T.Shape();
           sh.moveTo(0, 0);
@@ -242,7 +255,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
         faceGeo.setIndex(FACE_T);
         faceGeo.computeBoundingSphere();
         faceGeo.setAttribute("uv", new T.BufferAttribute(Float32Array.from(FACE_UV), 2));
-        const faceTex = new T.TextureLoader().load(`${import.meta.env.BASE_URL}face-tex.webp`, () => {
+        const faceTex = new T.TextureLoader().load(FACE_TEX, () => {
           if (!raf) render(last);
         });
         const mFace = new T.ShaderMaterial({
@@ -324,17 +337,26 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
           ear.scale.set(0.45, 1.15, 0.8);
         }
         // hair: a scalp shell with a swept-up front. The photo is projected onto it, so the quiff and parting read as his.
-        const hairGeo = new T.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, 1.5);
-        hairGeo.scale(0.44, 0.52, 0.56);
-        hairGeo.translate(0, 0.2, -0.1);
+        const prof: [number, number][] = [...HAIR_PROFILE.filter((r) => r[0] >= 0.3).map((r): [number, number] => [r[0], ((r[2] - r[1]) / 2) * 0.8]), [0.1, 0.46]];
+        const hw = (y: number) => {
+          for (let i = 1; i < prof.length; i++) {
+            if (y >= prof[i][0]) {
+              const f = (y - prof[i][0]) / (prof[i - 1][0] - prof[i][0]);
+              return prof[i][1] + (prof[i - 1][1] - prof[i][1]) * f;
+            }
+          }
+          return prof[prof.length - 1][1];
+        };
+        const THETA = 1.5;
+        const hairGeo = new T.SphereGeometry(1, 36, 22, 0, Math.PI * 2, 0, THETA);
         const hp = hairGeo.attributes.position as THREE.BufferAttribute;
+        const yTop = prof[0][0], yRim = prof[prof.length - 1][0];
         for (let i = 0; i < hp.count; i++) {
-          let x = hp.getX(i), y = hp.getY(i);
-          const z = hp.getZ(i);
-          x *= 1 + 0.9 * Math.max(0, y - 0.4);
-          const lift = Math.exp(-(((x - 0.02) / 0.3) ** 2 + ((z - 0.12) / 0.3) ** 2)) * 0.2 * Math.max(0, (y - 0.45) / 0.3);
-          y += lift;
-          hp.setXYZ(i, x, y, z);
+          const ux = hp.getX(i), uy = hp.getY(i), uz = hp.getZ(i);
+          const st = Math.hypot(ux, uz);
+          const y = yTop + (yRim - yTop) * ((1 - uy) / (1 - Math.cos(THETA)));
+          const r = hw(y);
+          hp.setXYZ(i, st < 1e-6 ? 0 : (ux / st) * r, y, st < 1e-6 ? -0.1 : (uz / st) * r * 0.8 - 0.1);
         }
         const huv = new Float32Array(hp.count * 2);
         for (let i = 0; i < hp.count; i++) {
@@ -351,7 +373,7 @@ export default function Hologram({ reduced = false }: { reduced?: boolean }) {
             cy += hp.getY(hidx.getX(k + c)) / 3;
             cz += hp.getZ(hidx.getX(k + c)) / 3;
           }
-          if (cz > 0.1 && cy < 0.56) continue;
+          if (cz > 0.05 && cy < 0.47) continue;
           keep.push(hidx.getX(k), hidx.getX(k + 1), hidx.getX(k + 2));
         }
         hairGeo.setIndex(keep);
