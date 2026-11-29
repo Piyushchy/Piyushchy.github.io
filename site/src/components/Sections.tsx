@@ -15,7 +15,7 @@ export function About() {
   const reduced = useReducedMotion();
   return (
     <section id="about" className="py-16 md:py-24" aria-labelledby="about-title">
-      <div className="wrap grid gap-x-8 gap-y-8 md:grid-cols-12">
+      <div className="wrap grid items-start gap-x-8 gap-y-8 md:min-h-[210vh] md:grid-cols-12">
         <div className="md:col-span-5 md:row-start-1">
           <m.p className="marker" {...reveal(0)}>
             01 / About
@@ -23,12 +23,7 @@ export function About() {
           <m.h2 id="about-title" className="mt-3 text-5xl sm:text-6xl md:text-7xl" {...reveal(0.06)}>
             Hi, I'm <span className="text-signal">Piyush</span>.
           </m.h2>
-        </div>
-        <m.div className="md:sticky md:top-20 md:col-span-6 md:col-start-7 md:row-span-2 md:row-start-1 md:self-start" {...reveal(0.1, 20)}>
-          <Hologram reduced={!!reduced} />
-        </m.div>
-        <div className="md:col-span-5 md:row-start-2">
-          <div className="space-y-6 text-paper-dim sm:text-lg">
+          <div className="mt-8 space-y-6 text-paper-dim sm:text-lg">
             {about.map((para, i) => (
               <m.p key={i} {...reveal(i * 0.08)}>
                 {para}
@@ -44,6 +39,9 @@ export function About() {
             ))}
           </m.dl>
         </div>
+        <m.div className="md:sticky md:top-20 md:col-span-6 md:col-start-7 md:row-start-1" {...reveal(0.1, 20)}>
+          <Hologram reduced={!!reduced} />
+        </m.div>
       </div>
     </section>
   );
