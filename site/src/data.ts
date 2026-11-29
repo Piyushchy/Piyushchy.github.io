@@ -27,6 +27,11 @@ export const profile = {
     "Portfolio of Piyush Chaudhary, a Computer Engineering student and software developer building document-processing, cloud and mobile projects.",
 };
 
+export type Flow = {
+  title: string;
+  steps: { name: string; text: string; tags?: string[] }[];
+};
+
 export type Project = {
   id: string;
   index: string;
@@ -42,6 +47,7 @@ export type Project = {
   demo: string; // live demo URL (hidden when empty)
   featured?: boolean;
   embed?: string; // path of a self-contained demo that can run inside the card
+  flow?: Flow; // clickable how-it-works pipeline shown in the case study
 };
 
 export const projects: Project[] = [
@@ -68,6 +74,36 @@ export const projects: Project[] = [
     ],
     stack: ["Python", "PyMuPDF", "OpenCV", "Vision-language models", "openpyxl", "Google Colab", "LaTeX"],
     status: "Built during the 2026 internship. Documented in a 16-page technical report.",
+    flow: {
+      title: "How a scan becomes a spreadsheet",
+      steps: [
+        {
+          name: "Scanned PDF",
+          text: "Audit reports arrive skewed and noisy, with merged cells, multi-level headers and rows that continue across pages. OCR alone returns text but loses the structure.",
+          tags: ["Skew", "Noise", "Merged cells"],
+        },
+        {
+          name: "Pre-scan",
+          text: "A fast first pass locates the key header fields and the page range of the conclusion table, so the heavy per-page work only runs where it matters.",
+          tags: ["Header fields", "Page range"],
+        },
+        {
+          name: "Render and detect",
+          text: "PyMuPDF renders pages one at a time through lazy generators, after eager rendering ran out of RAM. OpenCV morphology then finds the bordered boxes and grid lines.",
+          tags: ["PyMuPDF", "OpenCV"],
+        },
+        {
+          name: "Read each cell",
+          text: "A vision-language model reads cell by cell, with guards that reject implausible or hallucinated text. Column splicing is capped after it once turned an 11-column grid into 24 phantom columns.",
+          tags: ["VLM", "Guards", "Capped splicing"],
+        },
+        {
+          name: "Excel output",
+          text: "openpyxl writes the sheets, keeping merged cells and joining tables that continue across pages.",
+          tags: ["openpyxl", "Multi-page tables"],
+        },
+      ],
+    },
     repo: "",
     demo: "",
     featured: true,
@@ -122,6 +158,41 @@ export const projects: Project[] = [
     ],
     stack: ["Python", "WebRTC", "WebSockets", "JavaScript", "HTML", "CSS", "systemd", "Tailscale", "Linux", "pytest"],
     status: "Working and documented. Runs on my own laptop, so it is live while the laptop is on.",
+    flow: {
+      title: "How a file moves from your laptop to the browser",
+      steps: [
+        {
+          name: "Browser signs in",
+          text: "A static web app on GitHub Pages signs you in with Google and gets an ID token. There is no server holding your files.",
+          tags: ["GitHub Pages", "Google Sign-In"],
+        },
+        {
+          name: "Signaling server",
+          text: "Runs on the laptop and is published through Tailscale Funnel as a wss:// endpoint. It verifies the token against an allow-list, checks the origin and rate-limits each IP. It carries only session setup messages, never file data.",
+          tags: ["Tailscale Funnel", "10 requests/min", "Allow-list"],
+        },
+        {
+          name: "Session ticket",
+          text: "A single-use HMAC ticket that expires after 120 seconds, is rejected on replay and is bound to the browser's DTLS certificate fingerprint, so a stolen ticket is useless from another peer.",
+          tags: ["HMAC", "120 s", "Replay-proof"],
+        },
+        {
+          name: "Through both NATs",
+          text: "The laptop only makes outbound connections, so no port is open behind CGNAT. Both sides learn their public address from a STUN server and negotiate a direct path with ICE.",
+          tags: ["CGNAT", "STUN", "ICE"],
+        },
+        {
+          name: "Encrypted channel",
+          text: "Files stream directly between browser and laptop over a DTLS data channel in 16 KB chunks. The sender pauses when more than 1 MB is buffered.",
+          tags: ["WebRTC", "DTLS", "Backpressure"],
+        },
+        {
+          name: "Laptop agent",
+          text: "The agent repeats the authentication check with its own allow-list. Every path is resolved and confined to one root folder, and uploads go to a temporary file and are renamed into place without overwriting.",
+          tags: ["realpath", "systemd hardening", "79 tests"],
+        },
+      ],
+    },
     repo: "https://github.com/Piyushchy/namestorage",
     demo: "https://piyushchy.is-a.dev/namestorage/",
     featured: true,

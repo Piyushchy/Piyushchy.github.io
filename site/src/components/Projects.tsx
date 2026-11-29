@@ -3,6 +3,7 @@ import type { MotionValue } from "motion/react";
 import { useId, useRef, useState } from "react";
 import { projects, type Project } from "../data";
 import { reveal } from "../presets";
+import Flow from "./Flow";
 
 function ExtLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
@@ -102,7 +103,7 @@ function ProjectCard({
                 <span aria-hidden="true" className="inline-block w-3 text-center">
                   {open ? "−" : "+"}
                 </span>
-                {open ? "Hide case study" : "Case study"}
+                {open ? "Hide case study" : p.flow ? "Case study + how it works" : "Case study"}
               </button>
             )}
             {p.embed && (
@@ -137,6 +138,11 @@ function ProjectCard({
           {hasDetail && (
             <div id={`${panelId}-p`} className="expander" data-open={open} role="region" aria-label={`${p.title} case study`}>
               <div>
+                {p.flow && (
+                  <div className="pt-8">
+                    <Flow flow={p.flow} />
+                  </div>
+                )}
                 <div className="grid gap-8 pt-8 sm:grid-cols-2">
                   <div>
                     <h4 className="marker mb-3">The problem</h4>
