@@ -98,7 +98,7 @@ function ProjectCard({
                 aria-expanded={open}
                 aria-controls={`${panelId}-p`}
                 onClick={() => setOpen((o) => !o)}
-                className="tap gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
+                className="tap press gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
               >
                 <span aria-hidden="true" className="inline-block w-3 text-center">
                   {open ? "−" : "+"}
@@ -111,7 +111,7 @@ function ProjectCard({
                 type="button"
                 aria-expanded={tryOpen}
                 onClick={() => setTryOpen((o) => !o)}
-                className="tap gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
+                className="tap press gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
               >
                 <span aria-hidden="true" className="inline-block w-3 text-center">
                   {tryOpen ? "−" : "▶"}

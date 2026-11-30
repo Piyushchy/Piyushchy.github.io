@@ -139,17 +139,17 @@ export function Contact() {
             <m.div className="mt-10 flex flex-wrap items-center gap-3" {...reveal(0.16)}>
               <a
                 href={`mailto:${links.email}`}
-                className="group inline-flex max-w-full items-center gap-3 rounded-full bg-primary py-1.5 pl-5 pr-1.5 font-display text-[0.98rem] font-medium text-black transition-all hover:gap-4 sm:pl-6 sm:text-2xl"
+                className="press group inline-flex max-w-full items-center gap-3 rounded-full bg-primary py-1.5 pl-5 pr-1.5 font-display text-[0.98rem] font-medium text-black sm:pl-6 sm:text-2xl"
               >
                 {links.email}
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black text-primary transition-transform group-hover:scale-110 sm:h-12 sm:w-12" aria-hidden="true">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black text-primary transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:scale-105 sm:h-12 sm:w-12" aria-hidden="true">
                   →
                 </span>
               </a>
               <button
                 type="button"
                 onClick={copy}
-                className="tap rounded-full border hairline bg-ink/60 px-5 font-mono text-xs uppercase tracking-[0.14em] backdrop-blur-md transition-colors hover:border-signal hover:text-signal"
+                className="tap press rounded-full border hairline bg-ink/60 px-5 font-mono text-xs uppercase tracking-[0.14em] backdrop-blur-md hover:border-signal hover:text-signal"
               >
                 {copied ? "Copied" : "Copy email"}
               </button>

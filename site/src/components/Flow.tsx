@@ -35,7 +35,7 @@ export default function Flow({ flow }: { flow: FlowData }) {
             setAt(0);
             setPlaying(true);
           }}
-          className="tap gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
+          className="tap press gap-2 font-mono text-xs uppercase tracking-[0.14em] text-signal"
         >
           <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
           {playing ? "Pause" : "Play the flow"}
@@ -64,10 +64,10 @@ export default function Flow({ flow }: { flow: FlowData }) {
                   setPlaying(false);
                   setAt(i);
                 }}
-                className="group flex min-h-[44px] w-full items-center gap-3 rounded-lg px-1 py-1 text-left md:flex-col md:gap-2 md:text-center"
+                className="press group flex min-h-[44px] w-full items-center gap-3 rounded-lg px-1 py-1 text-left md:flex-col md:gap-2 md:text-center"
               >
                 <span
-                  className={`relative z-10 grid h-[2.2rem] w-[2.2rem] shrink-0 place-items-center rounded-full border font-mono text-xs transition-all duration-300 ${
+                  className={`relative z-10 grid h-[2.2rem] w-[2.2rem] shrink-0 place-items-center rounded-full border font-mono text-xs press ${
                     on
                       ? "border-signal bg-signal text-ink shadow-[0_0_18px_rgba(127,214,230,0.55)]"
                       : done
@@ -87,6 +87,7 @@ export default function Flow({ flow }: { flow: FlowData }) {
       </ol>
 
       <div id={`${id}-detail`} aria-live="polite" className="mt-5 rounded-lg border hairline bg-ink-2 p-4 sm:p-5">
+        <div key={at} className="flow-in">
         <p className="font-mono text-[0.7rem] uppercase tracking-[0.16em] text-signal">
           Step {at + 1} of {n}
         </p>
@@ -101,6 +102,7 @@ export default function Flow({ flow }: { flow: FlowData }) {
             ))}
           </ul>
         )}
+        </div>
       </div>
     </div>
   );

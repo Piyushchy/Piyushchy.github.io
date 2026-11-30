@@ -73,7 +73,7 @@ export default function Skills() {
                       type="button"
                       aria-pressed={sel?.kind === "project" && sel.id === p.id}
                       onClick={() => toggle({ kind: "project", id: p.id })}
-                      className={`board-item flex w-full items-baseline gap-3 rounded-xl border px-4 py-3 text-left transition-all duration-300 ${
+                      className={`board-item flex w-full items-baseline gap-3 rounded-xl border px-4 py-3 text-left press ${
                         on ? "border-signal bg-signal/10 text-paper" : "hairline bg-ink-2/50 text-paper-dim hover:border-signal/60"
                       } ${dim ? "opacity-40" : ""}`}
                     >
@@ -101,7 +101,7 @@ export default function Skills() {
                             type="button"
                             aria-pressed={sel?.kind === "skill" && sel.name === s}
                             onClick={() => toggle({ kind: "skill", name: s })}
-                            className={`board-item rounded-full border px-4 py-2 font-display text-lg transition-all duration-300 ${
+                            className={`board-item rounded-full border px-4 py-2 font-display text-lg press ${
                               on
                                 ? "scale-[1.06] border-signal bg-signal text-ink shadow-[0_0_28px_-4px_rgba(127,214,230,0.7)]"
                                 : "hairline bg-ink-2/50 hover:border-signal/60"

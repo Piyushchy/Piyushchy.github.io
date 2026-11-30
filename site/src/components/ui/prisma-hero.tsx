@@ -234,10 +234,10 @@ const PrismaHero = ({
               >
                 <a
                   href={ctaHref}
-                  className="group inline-flex items-center gap-2 self-start rounded-full bg-primary py-1 pl-5 pr-1 text-sm font-medium text-black transition-all hover:gap-3 sm:text-base"
+                  className="press group inline-flex items-center gap-2 self-start rounded-full bg-primary py-1 pl-5 pr-1 text-sm font-medium text-black sm:text-base"
                 >
                   {ctaLabel}
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black transition-transform group-hover:scale-110 sm:h-10 sm:w-10">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-black transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:scale-105 sm:h-10 sm:w-10">
                     <ArrowRight className="h-4 w-4 text-primary" aria-hidden="true" />
                   </span>
                 </a>
@@ -246,7 +246,7 @@ const PrismaHero = ({
                     href={secondaryHref}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-primary/40 px-5 text-sm text-primary transition-colors hover:border-primary sm:text-base"
+                    className="press inline-flex min-h-[44px] items-center rounded-full border border-primary/40 px-5 text-sm text-primary hover:border-primary sm:text-base"
                   >
                     {secondaryLabel}
                     <span className="sr-only"> (opens in a new tab)</span>

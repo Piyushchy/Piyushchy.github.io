@@ -82,8 +82,10 @@
     background-repeat: no-repeat;
     transition: background-size 0.3s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s;
   }
-  .link-underline:hover {
-    @apply text-signal;
+  @media (hover: hover) and (pointer: fine) {
+    .link-underline:hover {
+      @apply text-signal;
+    }
   }
 }
 
@@ -144,7 +146,7 @@
   --text-primary: #e6eeee;
   --text-secondary: #a3b3b8;
   --tshadow: 0 1px 2px rgba(3, 8, 10, 0.95), 0 3px 12px rgba(3, 8, 10, 0.78), 0 10px 44px rgba(3, 8, 10, 0.8);
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 .hairline-strong {
   border-color: rgba(230, 238, 238, 0.42);
@@ -638,7 +640,7 @@ body.paused *::after {
   background: radial-gradient(460px circle at var(--sx, 50%) var(--sy, 0%), rgba(127, 214, 230, .13), transparent 60%);
   opacity: 0; transition: opacity .35s;
 }
-.stack-card:hover::before { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .stack-card:hover::before { opacity: 1; } }
 .stack-card::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; padding: 1px;
   background: radial-gradient(260px circle at var(--sx, 50%) var(--sy, 0%), rgba(127, 214, 230, .75), transparent 65%);
@@ -646,7 +648,7 @@ body.paused *::after {
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0; transition: opacity .35s;
 }
-.stack-card:hover::after { opacity: 1; }
+@media (hover: hover) and (pointer: fine) { .stack-card:hover::after { opacity: 1; } }
 
 /* holographic bust: no frame, only a soft glow so it sits on the page */
 .holo::before {
@@ -667,4 +669,26 @@ body.paused *::after {
   transform-origin: 50% 100%;
   -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 92%);
   mask-image: linear-gradient(to top, #000 10%, transparent 92%);
+}
+
+/* ===================== Interaction polish ===================== */
+/* Pressable things: named properties only (never `all`), a quick press-in and an ease-out release. */
+.press {
+  transition-property: transform, scale, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-out);
+}
+.press:active {
+  transform: scale(0.97);
+}
+@keyframes flow-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.flow-in {
+  animation: flow-in 220ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .press { transition-duration: 0.01ms; }
+  .press:active { transform: none; }
+  .flow-in { animation: none; }
 }
